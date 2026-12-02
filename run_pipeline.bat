@@ -174,7 +174,7 @@ echo    EJECUTANDO PIPELINE
 echo ========================================================================
 echo.
 
-echo [1/6] Extrayendo audio de videos...
+echo [1/8] Extrayendo audio de videos...
 python src\01_video_to_audio.py
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR en script 01 - Extraccion de audio
@@ -183,7 +183,7 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo.
-echo [2/6] Normalizando audio...
+echo [2/8] Normalizando audio...
 python src\02_normalize_audio.py
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR en script 02 - Normalizacion
@@ -192,7 +192,7 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo.
-echo [3/6] Realizando diarizacion de speakers...
+echo [3/8] Realizando diarizacion de speakers...
 python src\03_diarization.py
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR en script 03 - Diarizacion
@@ -201,7 +201,7 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo.
-echo [4/6] Transcribiendo audio...
+echo [4/8] Transcribiendo audio...
 python src\04_transcription.py
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR en script 04 - Transcripcion
@@ -210,7 +210,7 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo.
-echo [5/6] Clasificando genero de speakers...
+echo [5/8] Clasificando genero de speakers...
 python src\05_gender_classification.py
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR en script 05 - Clasificacion de genero
@@ -219,10 +219,28 @@ if %ERRORLEVEL% NEQ 0 (
 )
 
 echo.
-echo [6/6] Generando reportes finales...
+echo [6/8] Generando reportes finales...
 python src\06_final_report.py
 if %ERRORLEVEL% NEQ 0 (
     echo ERROR en script 06 - Generacion de reportes
+    pause
+    exit /b 1
+)
+
+echo.
+echo [7/8] Limpiando reportes (fusion ^< 0,5 s, descarte ^< 0,3 s)...
+python src\07_clean_reports.py
+if %ERRORLEVEL% NEQ 0 (
+    echo ERROR en script 07 - Limpieza de reportes
+    pause
+    exit /b 1
+)
+
+echo.
+echo [8/8] Calculando variables linguisticas...
+python src\08_linguistic_features.py
+if %ERRORLEVEL% NEQ 0 (
+    echo ERROR en script 08 - Variables linguisticas
     pause
     exit /b 1
 )
@@ -234,6 +252,7 @@ echo ========================================================================
 echo.
 echo Reportes generados en:
 echo   - CSV:   final_reports\csv\
+echo   - CSV limpios + variables linguisticas: final_reports\csv_cleaned\
 echo   - Excel: final_reports\excel\
 echo.
 echo Logs detallados en: logs\

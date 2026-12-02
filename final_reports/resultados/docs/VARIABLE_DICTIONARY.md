@@ -58,14 +58,14 @@ This document provides complete definitions of all extracted and calculated vari
 ### `duration`
 - **Type:** Float
 - **Unit:** Seconds
-- **Range:** >0.3 (shorter interventions were filtered)
-- **Definition:** Net duration of the intervention, calculated as `end_time - start_time`. Represents the total time the speaker held the floor.
+- **Range:** ≥0.3 (shorter segments were filtered before merging)
+- **Definition:** Net duration of the intervention, calculated as `end_time - start_time`. Represents the total time the speaker held the floor. Kept from the report step for unmerged interventions (2 decimals) and recomputed, unrounded, for merged ones.
 
 ### `latency_s`
 - **Type:** Float
 - **Unit:** Seconds
 - **Range:** Can be negative
-- **Definition:** Silence (or overlap) time between the end of the previous speaker and the start of the current speaker. Negative values indicate the speaker began speaking before the previous one finished (overlap/interruption).
+- **Definition:** Silence (or overlap) time between the end of the previous intervention and the start of the current one: `start_time - previous end_time`, rounded to 2 decimals (0 for the first intervention of a session). Negative values indicate the speaker began speaking before the previous one finished (overlap/interruption).
 
 ### `session_phase`
 - **Type:** Float
@@ -88,33 +88,33 @@ This document provides complete definitions of all extracted and calculated vari
 ### `has_overlap`
 - **Type:** Boolean
 - **Values:** True/False (or 1/0)
-- **Definition:** Indicates whether at any point during the intervention there was simultaneous speech with another speaker. Detected when temporal ranges of two interventions overlap.
+- **Definition:** Indicates that the end of the intervention overlaps the start of the following segment. Computed by the report step on the original (unmerged) segments as `end > next start`; a merged intervention is flagged if any of its segments was.
 
 ### `overlap_duration`
 - **Type:** Float
 - **Unit:** Seconds
 - **Range:** ≥0
-- **Definition:** Total duration of time the intervention overlapped with another speaker's speech. If there was no overlap, the value is 0.
+- **Definition:** Seconds by which the intervention's segments ran past the start of the following segment (`end - next start` on the original segments), summed over the merged segments. If there was no overlap, the value is 0.
 
 ### `interrupts_previous`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates whether the current speaker began speaking before the previous speaker finished their intervention. Captures the "intrusive entry" into another's turn. Determined when `latency_s < 0`.
+- **Definition:** Indicates whether the current speaker began speaking before the previous speaker finished. Captures the "intrusive entry" into another's turn. Computed by the report step on the original segments (start earlier than the previous segment's end, with a speaker change) and taken from the first segment of a merged intervention. It almost always coincides with `latency_s < 0` (371 of 380 cases), but not always, because it refers to the original segments.
 
 ### `interrupted_by_next`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates whether the current intervention was cut off by the next speaker (i.e., if the next speaker started before this one finished). It is the complement of `interrupts_previous` from the interrupted speaker's perspective.
+- **Definition:** Indicates whether the current intervention was cut off by the next speaker (i.e., if the next speaker started before this one finished). It is the complement of `interrupts_previous` from the interrupted speaker's perspective. Taken from the last segment of a merged intervention.
 
 ### `interruption_success`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates whether a speaker who interrupted the previous one managed to consolidate the speaking turn, i.e., whether they succeeded in silencing the previous speaker and holding the floor. Marked as successful when the interrupted speaker stops speaking after the overlap.
+- **Definition:** Indicates whether a speaker who interrupted the previous one held the floor: `interrupts_previous = True` and the interrupting intervention lasts more than 2 seconds.
 
 ### `is_backchannel`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Identifies short "supportive speech" interventions or verbal feedback that do not intend to take the speaking turn. Examples: "mhm", "yeah", "I see", "okay", "right". Detected by short duration (<2 seconds) and specific lexical patterns.
+- **Definition:** Identifies short "supportive speech" interventions or verbal feedback that do not intend to take the speaking turn. True when the intervention has at most 2 spaCy tokens (punctuation included, e.g. "okay.") and contains one of "okay", "yeah", "right", "i see", "sure", "mhm" (substring, lowercased). There is no duration threshold.
 
 ---
 
@@ -122,24 +122,23 @@ This document provides complete definitions of all extracted and calculated vari
 
 ### `text`
 - **Type:** String
-- **Definition:** Literal transcription of the verbal content of the intervention, obtained via the Whisper model.
+- **Definition:** Literal transcription of the verbal content of the intervention, obtained via the Whisper model. Characters other than letters, digits, whitespace and `. , ! ? ' " -` were removed during cleaning, and the texts of merged segments are joined with a space.
 
 ### `word_count`
 - **Type:** Integer
-- **Range:** ≥0
-- **Definition:** Total number of words (lexical tokens) in the intervention, excluding punctuation marks.
+- **Range:** ≥1
+- **Definition:** Number of spaCy (en_core_web_lg) tokens in the lowercased text, **including** punctuation marks (e.g. "Thank you." = 3).
 
 ### `wpm` (Words Per Minute)
 - **Type:** Float
-- **Unit:** Words per minute
-- **Typical range:** 100-250
-- **Definition:** Speaker's speech rate, calculated as `(word_count / duration) × 60`. Measures fluency and rhythm of speech.
+- **Unit:** Tokens per minute
+- **Typical range:** 160-235 (interquartile range)
+- **Definition:** Speaker's speech rate, calculated as `(word_count / duration) × 60` and rounded to 2 decimals. Because `word_count` includes punctuation, it is higher than a words-only rate.
 
 ### `lexical_diversity`
 - **Type:** Float
 - **Range:** 0.0 to 1.0
-- **Synonym:** TTR (Type-Token Ratio)
-- **Definition:** Proportion of unique words (types) over total words (tokens) in the intervention. A value close to 1 indicates high lexical variety (few repetitions); low values indicate repetitive vocabulary. Calculated on lemmas to normalize morphological variations.
+- **Definition:** Number of distinct lemmas among tokens that are neither stopwords nor punctuation, divided by the total number of tokens (`word_count`), rounded to 4 decimals. Interventions with 5 tokens or fewer are assigned 1.0. Higher values indicate more varied content vocabulary. It is a content-lemma ratio rather than a classic Type-Token Ratio, so values are lower (median 0.31).
 
 ---
 
@@ -148,55 +147,56 @@ This document provides complete definitions of all extracted and calculated vari
 ### `is_question`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates whether the intervention constitutes a question. Detected through:
-  - Presence of final question mark
-  - Interrogative words (what, who, when, where, why, how) in initial position
-  - Interrogative syntactic structure (subject-verb inversion)
+- **Definition:** Indicates whether the intervention constitutes a question. True when:
+  - The text contains a question mark anywhere, or
+  - Its first token is one of: what, who, when, where, why, how, which, is, are, do, does, did, can
 
 ### `num_imperatives`
 - **Type:** Integer
 - **Range:** ≥0
-- **Definition:** Number of verbs in imperative mood detected in the intervention. Imperatives represent orders, direct instructions, or exhortations, and are indicators of a directive communicative style.
+- **Definition:** Number of sentences (spaCy sentence segmentation of the lowercased text) whose first token has the base-form verb tag `VB`, is not an auxiliary (dependency `aux`/`auxpass`) and is not the verb "be". Approximates orders, direct instructions, or exhortations, as indicators of a directive communicative style.
 
 ---
 
 ## 6. Pragmatic Markers
 
+All dictionary markers (sections 6 and 7) are true when any listed expression appears as a **substring** of the lowercased text. Substring matching also fires inside longer words: "probably" matches "improbably", "but" matches "contribute" or "distribution", "agree" matches "disagree", "right" matches "alright". The lists below are complete.
+
 ### `has_hedge`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates the use of mitigating or tentative language that reduces the assertive force of the utterance. Hedges convey uncertainty, tentativeness, or negative politeness.
-- **Detected examples:** "I think", "maybe", "perhaps", "probably", "possibly", "sort of", "kind of", "seems", "appears", "actually", "just", "a bit", "somewhat"
+- **Definition:** Indicates the use of mitigating or tentative language that reduces the assertive force of the utterance. Hedges convey uncertainty, tentativeness, approximation, or negative politeness.
+- **Dictionary:** "i think", "maybe", "perhaps", "probably", "possibly", "sort of", "kind of", "somewhat", "about", "quite", "might", "around", "could be", "i guess", "usually", "basically", "almost", "likely", "i believe", "rather", "tend to", "it seems", "in my opinion", "i feel", "to be honest", "broadly", "i suspect", "pretty much", "i suppose", "generally", "roughly", "i assume", "virtually", "to my knowledge"
 
 ### `has_apology`
 - **Type:** Boolean
 - **Values:** True/False
 - **Definition:** Indicates the presence of explicit apology expressions.
-- **Detected examples:** "sorry", "I apologize", "excuse me", "pardon", "forgive me", "my apologies"
+- **Dictionary:** "sorry", "i apologize", "excuse me", "forgive", "apologies", "mistake", "i'm afraid", "oops", "my fault", "regret"
 
 ### `has_courtesy`
 - **Type:** Boolean
 - **Values:** True/False
 - **Definition:** Indicates the use of positive politeness or deference markers.
-- **Detected examples:** "please", "thank you", "thanks", "kindly", "I appreciate", "if you don't mind"
+- **Dictionary:** "please", "thank you", "thanks", "kindly", "appreciate", "if you don't mind", "if i may", "my pleasure", "no problem", "gladly", "with all due respect"
 
 ### `has_vulnerability`
 - **Type:** Boolean
 - **Values:** True/False
 - **Definition:** Indicates explicit admission of lack of knowledge, uncertainty, or self-limitation.
-- **Detected examples:** "I'm not sure", "I don't know", "I'm uncertain", "I'm confused", "I need help", "I struggle with"
+- **Dictionary:** "i'm not sure", "i am not sure", "i don't know", "hard to say", "not certain", "i cannot say"
 
 ### `has_agreement`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates expression of conformity or agreement with the previous speaker.
-- **Detected examples:** "I agree", "absolutely", "exactly", "that's right", "good point", "you're right", "yes"
+- **Definition:** Indicates expression of conformity or agreement. Because "agree" is a substring of "disagree", interventions with "disagree" are also flagged as agreement.
+- **Dictionary:** "agree", "absolutely", "exactly", "that's right", "good point", "you're right", "right", "definitely", "indeed", "correct", "precisely", "fair enough", "spot on", "concur"
 
 ### `has_disagreement`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates expression of discrepancy or disagreement with the previous speaker.
-- **Detected examples:** "I disagree", "I don't think", "however", "but", "on the contrary", "not necessarily", "actually...no"
+- **Definition:** Indicates expression of discrepancy, contrast, or disagreement. The very frequent "but" (also matched inside other words) makes this a broad contrast marker (24.8% of interventions).
+- **Dictionary:** "disagree", "however", "but", "not necessarily", "actually", "rather", "although", "instead", "despite", "on the other hand", "contrary", "i am not sure"
 
 ---
 
@@ -205,14 +205,13 @@ This document provides complete definitions of all extracted and calculated vari
 ### `has_title`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates the use of academic or professional titles when referring to other participants or oneself.
-- **Detected examples:** "Doctor", "Dr.", "Professor", "Prof.", "PhD", "colleague", "expert"
+- **Definition:** Indicates the use of academic or professional titles or role nouns when referring to other participants or oneself.
+- **Dictionary:** "doctor", "dr.", "professor", "prof.", "colleague", "expert", "associate", "specialist", "sir", "fellow", "director", "dean", "madam", "chairman" (substring rule: e.g. "associate" also matches "associated", "dean" matches surnames containing it)
 
 ### `has_attribution`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates explicit recognition of idea authorship, giving credit to the original source.
-- **Detected examples:** "As Dr. X said", "According to", "X mentioned", "X pointed out", "Building on what X said", "As my colleague noted"
+- **Definition:** Intended to capture explicit recognition of idea authorship. Operationally, true when `has_title` is true **or** the text contains "as you said" or "as mentioned". Every intervention with a title therefore also counts as an attribution: 692 of the 726 attributions come from the title dictionary.
 
 ---
 
@@ -221,7 +220,7 @@ This document provides complete definitions of all extracted and calculated vari
 ### `echoing_score`
 - **Type:** Float
 - **Range:** 0.0 to 1.0
-- **Definition:** Index of lexical similarity between the current intervention and the immediately preceding one. Measures what proportion of the content vocabulary (nouns, adjectives, main verbs) of the previous speaker is taken up by the current speaker. Calculated as the Jaccard coefficient on lemma sets.
+- **Definition:** Index of lexical uptake between the current intervention and the immediately preceding one (whoever the speaker). Measures what proportion of the content vocabulary of the previous intervention reappears in the current one: with *P* and *C* the sets of lemmas of nouns, proper nouns and adjectives (stopwords excluded) of the previous and current intervention, `echoing_score = |C ∩ P| / |P|`, rounded to 3 decimals. It is 0 for the first intervention of a session or when *P* is empty. It is not a Jaccard coefficient (the denominator is *P*, not the union).
 - **Interpretation:**
   - **Low (<0.1):** Little thematic continuity, topic change
   - **Medium (0.1-0.3):** Normal thematic continuity
@@ -279,6 +278,12 @@ This document provides complete definitions of all extracted and calculated vari
   - **neutral:** 0.1 ≤ interruption_climate ≤ 0.3
   - **hostile:** interruption_climate > 0.3 (many interruptions)
 
+### `is_mansplaining`
+- **Type:** Boolean
+- **Values:** True/False
+- **Definition:** Heuristic "explaining" pattern. True when the previous intervention is by a woman and lasts less than 10 seconds, the current one is by a man and lasts more than 15 seconds, and the current one contains a correction/disagreement marker (`has_disagreement` or "basically").
+- **Note:** Only the woman → man direction is coded, so the variable can only be true for men (113 interventions). The reverse direction ("womansplaining") is not stored; applying the same rule to man → woman transitions would flag 119 female interventions.
+
 ---
 
 ## 10. Affective Analysis
@@ -286,12 +291,12 @@ This document provides complete definitions of all extracted and calculated vari
 ### `sentiment`
 - **Type:** Categorical
 - **Values:** `POS` (positive), `NEG` (negative), `NEU` (neutral)
-- **Definition:** Classification of the general affective tone of the intervention, determined via BERT sentiment analysis model (pysentimiento).
+- **Definition:** Classification of the general affective tone of the intervention, determined with pysentimiento 0.7.3 (English model `finiteautomata/bertweet-base-sentiment-analysis`) on the original-case text.
 
 ### `emotion`
 - **Type:** Categorical
 - **Values:** `joy`, `anger`, `sadness`, `fear`, `surprise`, `disgust`, `others`
-- **Definition:** Predominant emotion detected in the intervention, classified via BERT emotional analysis model. The "others" category includes emotions not clearly classifiable into the six basic ones.
+- **Definition:** Predominant emotion detected in the intervention, classified with pysentimiento 0.7.3 (English model `finiteautomata/bertweet-base-emotion-analysis`) on the original-case text. The "others" category includes emotions not clearly classifiable into the six basic ones (92.7% of interventions).
 
 ---
 
@@ -403,16 +408,16 @@ Syntactic analysis that identifies grammatical relationships between words (subj
 Open-source NLP library optimized for production, offering tokenization, lemmatization, POS tagging, entity recognition, and dependency parsing.
 
 ### Type-Token Ratio (TTR)
-Measure of lexical diversity calculated as the proportion of unique words (types) over total words (tokens). Sensitive to text length: longer texts tend to have lower TTR.
+Measure of lexical diversity calculated as the proportion of unique words (types) over total words (tokens). Sensitive to text length: longer texts tend to have lower TTR. The study's `lexical_diversity` is a variant that counts only distinct content lemmas in the numerator (see its entry).
 
 ### Jaccard Coefficient
-Similarity measure between two sets, calculated as the size of the intersection divided by the size of the union. Range: 0 (disjoint sets) to 1 (identical sets).
+Similarity measure between two sets, calculated as the size of the intersection divided by the size of the union. Range: 0 (disjoint sets) to 1 (identical sets). Not used for `echoing_score`, which divides the intersection by the previous intervention's set.
 
 ### Hedge
 In pragmatics, a linguistic expression that reduces the force or certainty of an utterance. Functions as negative politeness (protecting the interlocutor's face) or expression of epistemic uncertainty.
 
 ### pysentimiento
-Sentiment and emotion analysis library based on Transformer models (BERT) fine-tuned for Spanish and English. Provides polarity classification (positive/negative/neutral) and discrete emotions.
+Sentiment and emotion analysis library based on Transformer models (BERT) fine-tuned for Spanish and English. Provides polarity classification (positive/negative/neutral) and discrete emotions. The study used its English BERTweet models (`finiteautomata/bertweet-base-sentiment-analysis` and `finiteautomata/bertweet-base-emotion-analysis`).
 
 ### BERT (Bidirectional Encoder Representations from Transformers)
 Language model architecture that processes text bidirectionally, capturing both previous and subsequent context for each word. Foundation of numerous state-of-the-art NLP models.
@@ -552,7 +557,7 @@ Time between the end of one speaker's turn and the start of the next speaker's t
 Phenomenon where a participant takes up or reformulates ideas expressed by another without attributing their origin. In the study, operationalized as high lexical echoing without explicit attribution.
 
 ### Mansplaining
-Colloquial term describing a pattern where a man explains something to a woman in a condescending manner, assuming lack of knowledge. In the study, operationalized symmetrically as "explaining pattern" applicable to both gender directions.
+Colloquial term describing a pattern where a man explains something to a woman in a condescending manner, assuming lack of knowledge. In the study, operationalized as `is_mansplaining`, which is coded only for the woman → man direction (see its entry).
 
 ---
 

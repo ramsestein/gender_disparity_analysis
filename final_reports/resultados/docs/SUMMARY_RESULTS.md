@@ -34,7 +34,7 @@ Consecutive segments from the same speaker separated by gaps shorter than 0.5 se
 
 A cross-validation system was implemented using two independent and complementary methods. The first method consisted of fundamental frequency (F0) analysis using Parselmouth, establishing a threshold of 165 Hz based on acoustic phonetics literature (typical ranges: 85-180 Hz for male voices and 165-255 Hz for female voices). The second method employed the wav2vec2-large-xlsr-53 model specifically tuned for gender recognition, a model based on Transformer architecture pretrained in 53 languages. To avoid misclassifications, the system concatenated and analyzed up to 10 seconds of audio from each speaker before rendering a judgment.
 
-The decision logic established that, in case of concordance between both methods, the gender was assigned with maximum confidence; in case of discrepancy, it was referred to human evaluation by a researcher. Of the total speakers classified, 99.65% showed concordance between both acoustic methods. The 42 discrepancy cases (0.35%) were resolved through human evaluation. This internal concordance constitutes a necessary but not sufficient condition; external validation is addressed in the following section.
+The decision logic established that, in case of concordance between both methods, the gender was assigned with maximum confidence; in case of discrepancy, it was referred to human evaluation by a researcher. Of the 652 speakers classified, 601 (92.2%) showed concordance between both acoustic methods. The 51 discrepancy cases (7.8%) were resolved through human evaluation of the audio: 46 confirmed the deep learning assignment and 5 changed it (list in `manual_gender_review.csv`). This internal concordance constitutes a necessary but not sufficient condition; external validation is addressed in the following section.
 
 ### Methodological Validation via Nominal Identification
 
@@ -78,7 +78,7 @@ The global accuracy of 94.3% obtained through cross-validation with a completely
 
 #### Grammatical Analysis
 
-The spaCy natural language processing model (en_core_web_lg) was employed to extract grammatical metrics: word count (lexical tokens excluding punctuation), speech rate (words per minute), lexical diversity (Type-Token Ratio), and detection of questions and imperatives through morphosyntactic analysis.
+The spaCy natural language processing model (en_core_web_lg) was employed to extract grammatical metrics: word count (spaCy tokens, punctuation included), speech rate (tokens per minute), lexical diversity (distinct content lemmas over all tokens; 1.0 for interventions of 5 tokens or fewer), and detection of questions (question mark or interrogative first word) and imperatives (sentence-initial base-form verbs).
 
 #### Pragmatic Analysis
 
@@ -132,12 +132,12 @@ The final sample comprised 12,138 utterances from 75 scientific debate sessions.
 |----------|-----------|--------|-------------|-----------|--------|-------------|
 | Duration (s) | 11.90 | 15.69 | 6.09 | 13.08 | 17.19 | 6.78 |
 | Word count | 36.85 | 47.90 | 19.0 | 40.29 | 51.57 | 21.0 |
-| Lexical diversity (TTR) | 0.421 | 0.276 | 0.316 | 0.404 | 0.268 | 0.308 |
+| Lexical diversity | 0.421 | 0.276 | 0.316 | 0.404 | 0.268 | 0.308 |
 | Speech rate (wpm) | 210.36 | 117.93 | 192.43 | 212.93 | 124.08 | 192.30 |
 | Latency (s) | 1.16 | 3.54 | 0.76 | 1.23 | 3.50 | 0.82 |
 | Echoing score | 0.066 | 0.159 | 0.0 | 0.071 | 0.162 | 0.0 |
 
-*Note: M = male; F = female; SD = standard deviation; TTR = Type-Token Ratio; wpm = words per minute.*
+*Note: M = male; F = female; SD = standard deviation; wpm = tokens per minute (punctuation included).*
 
 Regarding categorical variables, rates were similar between genders for most pragmatic markers: questions (18.65% vs. 18.84%), hedges (33.89% vs. 35.12%), agreement (10.26% vs. 10.61%), apology (1.21% vs. 1.35%) and courtesy (6.80% vs. 6.45%). Women showed slightly higher rates in disagreement (26.66% vs. 23.68%), overlap (4.99% vs. 4.16%) and interruptions of the previous speaker (3.53% vs. 2.90%).
 

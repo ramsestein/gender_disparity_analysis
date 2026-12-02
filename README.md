@@ -118,7 +118,11 @@ gender_diaparity/
 │   ├── 03_diarization.py
 │   ├── 04_transcription.py
 │   ├── 05_gender_classification.py
-│   └── 06_final_report.py
+│   ├── aux_review_gender.py       # Manual listening review of pitch/model disagreements
+│   ├── aux_export_gender_review.py # Exports that review to manual_gender_review.csv
+│   ├── 06_final_report.py
+│   ├── 07_clean_reports.py        # csv/ -> csv_cleaned/ (merge < 0.5 s, drop < 0.3 s)
+│   └── 08_linguistic_features.py  # Adds the 20 linguistic columns to csv_cleaned/
 ├── src_stat/                  # Statistical analysis scripts (22 modules)
 │   ├── c01_build_user_dataset.py      # User-level dataset (652 obs.)
 │   ├── c02_cluster_analysis.py        # Clustering + attraction effect
@@ -179,9 +183,42 @@ python src/04_transcription.py
 # 5. Gender classification
 python src/05_gender_classification.py
 
+# 5b. (Windows, interactive) Listen to and resolve pitch/model disagreements
+python src/aux_review_gender.py
+python src/aux_export_gender_review.py   # -> final_reports/resultados/docs/manual_gender_review.csv
+
 # 6. Generate final reports
 python src/06_final_report.py
+
+# 7. Clean reports -> final_reports/csv_cleaned
+python src/07_clean_reports.py
+
+# 8. Add linguistic variables to final_reports/csv_cleaned (pip install -r requirements_nlp.txt)
+python src/08_linguistic_features.py
 ```
+
+### From raw reports to the analysis dataset (steps 7–8)
+
+`07_clean_reports.py` turns the per-segment output of step 6 into interventions:
+it strips encoding/ASR artefacts from the text (anything other than letters,
+digits, whitespace and `. , ! ? ' " -`), drops segments left without text and
+segments shorter than 0.3 s, and merges consecutive segments of the same speaker
+separated by less than 0.5 s. `08_linguistic_features.py` then adds `is_question`,
+`num_imperatives`, `has_hedge`, `has_apology`, `has_courtesy`, `has_agreement`,
+`has_disagreement`, `has_title`, `has_vulnerability`, `is_backchannel`,
+`latency_s`, `interruption_success`, `echoing_score`, `is_mansplaining`,
+`has_attribution`, `sentiment`, `emotion`, `wpm`, `lexical_diversity` and
+`word_count`. The exact rules and dictionaries are documented in each script's
+header.
+
+The original code of these two steps was not kept; both scripts were
+reconstructed and checked against the `csv_cleaned` files used in the study.
+Starting from step 6's output regenerated from `fuentes/` (20,506 segments),
+they reproduce all 75 files (12,138 interventions, 33 columns) exactly.
+
+`final_reports/resultados/docs/manual_gender_review.csv` lists the 51 speakers
+whose gender was decided by listening to the audio (`aux_review_gender.py`):
+46 confirmed the wav2vec2 assignment and 5 changed it to the pitch-based one.
 
 ## 📊 Final Report Format
 
@@ -297,5 +334,5 @@ Approximate times per 20-minute audio (CPU):
    - Validated empirical accuracy: 94.3%
 
 **Decision logic:**
-- If both agree -> High confidence (99.65% of corpus)
-- If they disagree -> Human audit for resolution
+- If both agree -> High confidence (601 of 652 speakers, 92.2%)
+- If they disagree -> Human audit by listening to the audio (51 speakers; see `final_reports/resultados/docs/manual_gender_review.csv`)

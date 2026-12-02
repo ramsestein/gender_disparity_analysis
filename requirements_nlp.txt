@@ -1,0 +1,15 @@
+# Dependencias de src/07_clean_reports.py y src/08_linguistic_features.py
+# (versiones con las que se validó que reproducen final_reports/csv_cleaned)
+#
+#   pip install -r requirements_nlp.txt
+#   python -m spacy download en_core_web_lg      # modelo 3.8.0
+#
+# pysentimiento descarga desde Hugging Face, la primera vez, los modelos
+# finiteautomata/bertweet-base-sentiment-analysis y
+# finiteautomata/bertweet-base-emotion-analysis.
+pandas==2.2.3
+numpy
+spacy==3.8.11
+pysentimiento==0.7.3
+transformers==4.57.6
+torch

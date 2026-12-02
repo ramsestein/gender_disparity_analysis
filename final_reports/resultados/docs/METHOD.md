@@ -56,11 +56,13 @@ For speech-to-text conversion, **OpenAI Whisper** (large-v2 model) is used, reco
 
 ### 2.4 Post-processing and Cleaning
 
-**Intervention Merging:** Consecutive segments from the same speaker separated by gaps shorter than 0.5 seconds are merged into a single intervention, avoiding artificial discourse fragmentation.
+Implemented in `src/07_clean_reports.py`, which turns the per-segment output of the report step (20,506 segments) into the analysis unit (12,138 interventions). The steps are applied in this order within each session:
 
-**Micro-segment Filtering:** Interventions with duration shorter than 0.3 seconds, typically corresponding to noises, coughs, or recording artifacts, are removed.
-
-**Text Normalization:** Encoding artifacts are corrected and text format is standardized to UTF-8.
+1. **Text Normalization:** every character that is not a letter, digit, whitespace or one of `. , ! ? ' " -` is removed. This eliminates encoding and transcription artifacts such as the Unicode replacement character, `%`, `&`, `*`, `=`, `|`, `<`, `>`, `$`, `…`, `℃` or emojis. Case and internal spacing are left unchanged.
+2. **Empty Segment Removal:** segments with no text left after normalization are discarded.
+3. **Micro-segment Filtering:** segments shorter than 0.3 seconds (typically noises, coughs, or recording artifacts) are discarded.
+4. **Intervention Merging:** consecutive segments from the same speaker separated by a gap shorter than 0.5 seconds (start of the segment minus end of the intervention built so far) are merged into a single intervention, avoiding artificial discourse fragmentation. The merged intervention keeps the start of its first segment and the latest end, and its texts are joined with a space. Overlap and interruption flags are inherited from the report step, which computed them on all original segments: `has_overlap` is true if any merged segment had an overlap, `overlap_duration` is the sum, `interrupts_previous` is taken from the first segment and `interrupted_by_next` from the last one.
+5. **Renumbering:** `intervention_id` is renumbered from 1 and `turn_number` is recomputed so that it increases at every speaker change.
 
 ---
 
@@ -87,11 +89,11 @@ The wav2vec2-large-xlsr-53 model, specifically fine-tuned for gender recognition
 ### 3.2 Decision Logic
 
 - **Concordance:** If both methods agree on their classification, gender is assigned with maximum confidence.
-- **Discrepancy:** In cases where methods differ, the case is referred for human evaluation by a researcher who listens to the speaker's audio and determines the correct classification.
+- **Discrepancy:** The deep learning assignment is used provisionally, and the case is referred for human evaluation (`src/aux_review_gender.py`): a researcher listens to about 5 seconds of the speaker's longest segments and sets the final classification.
 
 ### 3.3 Concordance Between Acoustic Methods
 
-Of all classified speakers, 99.65% showed concordance between both acoustic methods. The 42 discrepancy cases (0.35%) were resolved through human evaluation, ensuring consistent internal classification. This internal concordance is a necessary but not sufficient condition: external validation of classifier quality is addressed in Section 4.
+Of the 652 classified speakers, 601 (92.2%) showed concordance between both acoustic methods. The 51 discrepancy cases (7.8% of speakers; 738 of the 12,138 interventions) were resolved through human evaluation: in 46 the listener confirmed the deep learning assignment and in 5 changed it to the pitch-based one. The full list is in `final_reports/resultados/docs/manual_gender_review.csv` (exported with `src/aux_export_gender_review.py`). One of these speakers was later corrected again by the given-name validation of Section 4.2. This internal concordance is a necessary but not sufficient condition: external validation of classifier quality is addressed in Section 4.
 
 ---
 
@@ -180,54 +182,66 @@ A Mann-Whitney U comparison of Next Members (486 interventions) versus non-Next 
 
 ## 5. Linguistic Variable Extraction
 
+All variables in this section are computed by `src/08_linguistic_features.py`, one session at a time and one intervention (row) at a time. The script header documents every rule and dictionary.
+
 ### 5.1 Grammatical Analysis
 
-The spaCy natural language processing model (en_core_web_lg) is employed to extract grammatical metrics from each intervention:
+The spaCy natural language processing model (en_core_web_lg) is applied to the **lowercased** text of each intervention to extract grammatical metrics:
 
 **Basic Metrics:**
-- **Word count:** Total number of lexical tokens, excluding punctuation.
-- **Speech rate (WPM):** Words per minute, calculated as the ratio between word count and intervention duration.
-- **Lexical diversity (TTR):** Type-Token Ratio, measuring vocabulary richness as the proportion of unique words over total words. Values close to 1 indicate greater lexical variety.
+- **Word count:** Number of spaCy tokens, *including* punctuation marks.
+- **Speech rate (WPM):** `word_count / duration × 60`, rounded to 2 decimals. Because punctuation tokens are counted, WPM is higher than a words-only rate.
+- **Lexical diversity:** Number of distinct lemmas among tokens that are neither stopwords nor punctuation, divided by the total number of tokens (`word_count`), rounded to 4 decimals. Interventions of 5 tokens or fewer are assigned 1.0. This is a content-lemma ratio, not a classic Type-Token Ratio (which would divide all distinct words by all words).
 
-**Question detection:** Interrogative interventions are identified through the presence of question marks or interrogative words (what, who, when, where, why, how) in initial position.
+**Question detection:** An intervention is a question if it contains a question mark or if its first token is one of: what, who, when, where, why, how, which, is, are, do, does, did, can.
 
-**Imperative count:** Verbs in imperative mood are detected through morphosyntactic analysis, identifying direct orders or instructions.
+**Imperative count:** Number of sentences whose first token has the base-form verb tag (VB), is not an auxiliary (dependency `aux` or `auxpass`) and is not the verb "be".
 
 ### 5.2 Pragmatic Analysis
 
-Lexical pattern dictionaries are implemented to identify pragmatic markers relevant to conversational power dynamics:
+Lexical pattern dictionaries are implemented to identify pragmatic markers relevant to conversational power dynamics. A marker is present when any of its expressions appears as a **substring** of the lowercased text. Substring matching also fires inside longer words: for example "probably" matches "improbably", "but" matches "contribute" or "distribution", "agree" matches "disagree", and "right" matches "alright". The complete dictionaries are:
 
-**Hedges:** Expressions that reduce the assertive force of the utterance, such as "I think", "maybe", "perhaps", "probably", "sort of", "kind of", "seems", "actually", "just".
+**Hedges:** "i think", "maybe", "perhaps", "probably", "possibly", "sort of", "kind of", "somewhat", "about", "quite", "might", "around", "could be", "i guess", "usually", "basically", "almost", "likely", "i believe", "rather", "tend to", "it seems", "in my opinion", "i feel", "to be honest", "broadly", "i suspect", "pretty much", "i suppose", "generally", "roughly", "i assume", "virtually", "to my knowledge".
 
-**Apology markers:** Explicit apology expressions such as "sorry", "I apologize", "excuse me", "pardon".
+**Apology markers:** "sorry", "i apologize", "excuse me", "forgive", "apologies", "mistake", "i'm afraid", "oops", "my fault", "regret".
 
-**Courtesy markers:** Deference expressions such as "please", "thank you", "kindly", "I appreciate".
+**Courtesy markers:** "please", "thank you", "thanks", "kindly", "appreciate", "if you don't mind", "if i may", "my pleasure", "no problem", "gladly", "with all due respect".
 
-**Vulnerability markers:** Admissions of uncertainty or lack of knowledge such as "I'm not sure", "I don't know", "I'm uncertain".
+**Vulnerability markers:** "i'm not sure", "i am not sure", "i don't know", "hard to say", "not certain", "i cannot say".
 
-**Agreement markers:** Expressions of conformity such as "I agree", "absolutely", "exactly", "that's right", "good point".
+**Agreement markers:** "agree", "absolutely", "exactly", "that's right", "good point", "you're right", "right", "definitely", "indeed", "correct", "precisely", "fair enough", "spot on", "concur".
 
-**Disagreement markers:** Expressions of discrepancy such as "I disagree", "I don't think", "however", "on the contrary", "not necessarily".
+**Disagreement markers:** "disagree", "however", "but", "not necessarily", "actually", "rather", "although", "instead", "despite", "on the other hand", "contrary", "i am not sure".
 
 ### 5.3 Academic Authority
 
-**Title usage:** Detection of academic titles (Doctor, Professor, PhD) when referring to other participants or oneself.
+**Title usage:** Presence of any of "doctor", "dr.", "professor", "prof.", "colleague", "expert", "associate", "specialist", "sir", "fellow", "director", "dean", "madam", "chairman" (same substring rule).
 
-**Idea attribution:** Explicit recognition of authorship of others' ideas through expressions such as "as Dr. X said", "according to", "building on what X mentioned".
+**Idea attribution:** `has_attribution` is true when title usage is present **or** the text contains "as you said" or "as mentioned". Every intervention with a title is therefore also counted as an attribution (692 of the 726 attributions).
 
 ### 5.4 Affective Analysis
 
-The pysentimiento library, based on fine-tuned BERT models for Spanish and English, is used for:
+The pysentimiento library (version 0.7.3) is applied to the original (not lowercased) text with its English models, based on BERTweet:
 
-**Sentiment analysis:** Classification of each intervention into Positive, Negative, or Neutral categories.
+**Sentiment analysis:** `finiteautomata/bertweet-base-sentiment-analysis` classifies each intervention as POS (positive), NEU (neutral) or NEG (negative).
 
-**Emotion analysis:** Classification into seven emotional categories: joy, anger, sadness, fear, surprise, disgust, and others.
+**Emotion analysis:** `finiteautomata/bertweet-base-emotion-analysis` classifies each intervention into seven categories: joy, anger, sadness, fear, surprise, disgust, and others.
 
 ### 5.5 Echoing Score
 
-Lexical overlap between consecutive interventions is calculated as a proxy for thematic continuity or idea repetition. The index measures Jaccard similarity between the sets of content word lemmas (nouns and adjectives) of the current and preceding intervention.
+Lexical uptake from the immediately preceding intervention (whoever the speaker) is calculated as a proxy for thematic continuity or idea repetition. With *P* the set of lemmas of nouns, proper nouns and adjectives (excluding stopwords) of the preceding intervention and *C* the same set for the current one, the score is |*C* ∩ *P*| / |*P*|, rounded to 3 decimals: the proportion of the previous intervention's content vocabulary that reappears. It is 0 for the first intervention of a session and when the preceding intervention has no content lemmas. It is not a Jaccard index (the denominator is the previous set, not the union).
 
 A high value indicates that the speaker is picking up vocabulary from the previous speaker, which can be interpreted as validation, elaboration, or, in the absence of attribution, potential idea appropriation.
+
+### 5.6 Turn-taking Variables
+
+- **Latency (`latency_s`):** start of the current intervention minus end of the preceding one (2 decimals; 0 for the first intervention). Negative values indicate overlap.
+- **Interruption success:** the intervention interrupts the previous one (`interrupts_previous`) and lasts more than 2 seconds.
+- **Backchannel:** the intervention has at most 2 tokens (punctuation included, e.g. "okay.") and contains one of "okay", "yeah", "right", "i see", "sure", "mhm".
+
+### 5.7 Reproducibility
+
+The original code of the cleaning (Section 2.4) and linguistic extraction steps was not preserved. `src/07_clean_reports.py` and `src/08_linguistic_features.py` were reconstructed from the published data and reproduce byte for byte all 75 session files of `final_reports/csv_cleaned` (12,138 interventions, 33 columns) from the regenerated report-step output, using spaCy 3.8.11 with en_core_web_lg 3.8.0, pysentimiento 0.7.3 and transformers 4.57.6 (`requirements_nlp.txt`). Dictionary expressions that never occur in the corpus, or only occur together with another listed expression, cannot be recovered; they do not affect any value.
 
 ---
 
@@ -254,14 +268,14 @@ Appropriation is operationalized as the combination of high echoing score (>0.3,
 
 ### 6.5 Explaining Pattern Detection
 
-A symmetric heuristic rule is implemented to detect both "mansplaining" (man explaining to woman) and the reverse pattern "womansplaining" (woman explaining to man). The conditions are:
+A heuristic rule flags an intervention as "mansplaining" (`is_mansplaining`) when all of these hold:
 
 1. Previous intervention of short duration (<10 seconds)
 2. Current intervention of long duration (>15 seconds)
-3. Presence of correction or disagreement markers
-4. Cross-gender transition (M→F or F→M)
+3. Presence of correction or disagreement markers in the current intervention: the disagreement dictionary of Section 5.2 or "basically"
+4. Transition from a woman (previous intervention) to a man (current intervention)
 
-The symmetric application of the same rule to both directions allows an unbiased comparison of the prevalence of this pattern in each gender.
+**Note:** the stored variable only covers the woman → man direction, so `is_mansplaining` can only be true for men (113 interventions, 1.47% of male interventions). The reverse "womansplaining" pattern (man → woman) was not computed with this rule; the 0.0% womansplaining rate reported in the statistical results reflects this, not an absence of the pattern. Applying the same four conditions to man → woman transitions flags 119 female interventions (2.68% of female interventions).
 
 ---
 
@@ -387,7 +401,7 @@ Logistic regression model to predict interruption success, evaluating the increm
 ### 8.5 Contextual and Temporal Analysis
 
 - Session climate effect (calm/hostile/neutral) on gender dynamics through factorial ANOVA Gender × Climate.
-- Symmetric evaluation of explaining pattern (mansplaining/womansplaining).
+- Evaluation of the explaining pattern by gender (`p15_explaining_pattern.py`, which defines it as an interruption with disagreement markers; see Section 6.5 for the separate `is_mansplaining` variable).
 - "Sticky floor" analysis: time to first intervention by gender.
 - Turn transition matrix (Section 7.9).
 - Evolution of metrics across temporal quartiles of the session.

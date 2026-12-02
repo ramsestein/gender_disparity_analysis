@@ -1,0 +1,52 @@
+session,speaker,pitch_gender,median_f0_hz,model_gender,model_confidence,automatic_gender,final_gender,changed,n_interventions
+12 Perioperative anticoagulation management for the critically ill patient- When to start and stop medications_,SPEAKER_03,male,164.18,female,0.997,female,male,True,14
+14 Joint with JSICM - How do we approach hemoadsorption- Experience from Japan and Europe,SPEAKER_04,female,184.9,male,0.999,male,male,False,11
+18 Joint with SCCM - Evolving ICU advanced practice providers experience around the world,SPEAKER_04,male,159.04,female,0.999,female,female,False,6
+2.14.Defining_goal_frail_patient,SPEAKER_15,male,144.32,female,0.999,female,female,False,25
+2.14.Defining_goal_frail_patient,SPEAKER_10,male,152.19,female,0.999,female,female,False,1
+2.16.ICM_Review_1,SPEAKER_01,female,185.07,male,0.997,male,male,False,11
+22 Blood purification in sepsis- Fantasy or progress_,SPEAKER_06,male,153.96,female,0.999,female,female,False,18
+28 Can we trust our microbiological diagnostics_,SPEAKER_02,male,158.41,female,0.999,female,female,False,12
+28 Can we trust our microbiological diagnostics_,SPEAKER_01,male,162.25,female,0.999,female,female,False,23
+3,SPEAKER_03,female,172.89,male,0.999,male,male,False,25
+3,SPEAKER_00,male,162.87,female,0.999,female,female,False,3
+36.1 Intensive Care clinical pharmacy skills,SPEAKER_03,male,155.49,female,0.996,female,female,False,43
+36.2 Intensive Care clinical pharmacy skills,SPEAKER_06,male,153.68,female,0.998,female,female,False,10
+36.3 Intensive Care clinical pharmacy skills,SPEAKER_06,male,156.6,female,0.998,female,male,True,22
+38 parte 1,SPEAKER_04,male,146.66,female,0.999,female,female,False,13
+38 parte 2,SPEAKER_04,male,161.74,female,0.999,female,female,False,5
+38 parte 2,SPEAKER_00,male,147.08,female,0.999,female,female,False,11
+39,SPEAKER_03,male,160.04,female,0.999,female,female,False,13
+4 Clinical conundrums- BLING III why bother_,SPEAKER_05,male,156.11,female,0.999,female,female,False,23
+41,SPEAKER_10,male,155.5,female,0.999,female,female,False,9
+41,SPEAKER_02,male,143.92,female,0.999,female,female,False,1
+43,SPEAKER_05,male,130.5,female,0.999,female,female,False,10
+46_How_promote_inclusion_disability,SPEAKER_01,male,140.6,female,0.998,female,female,False,10
+46_How_promote_inclusion_disability,SPEAKER_02,male,144.43,female,0.999,female,female,False,10
+46_How_promote_inclusion_disability,SPEAKER_00,male,147.87,female,0.999,female,female,False,1
+49_Patient_fungi_respiratory_sample,SPEAKER_01,male,159.5,female,0.999,female,female,False,28
+52.Organ_failure_assessment,SPEAKER_02,male,148.6,female,0.998,female,female,False,9
+53_Should_intensivist_be_in_ED,SPEAKER_01,male,162.98,female,0.998,female,female,False,6
+6 Immunomodulation in severe infections- Tool or toy_ ,SPEAKER_00,female,172.31,male,0.999,male,male,False,58
+7 global challenges in intensive care,SPEAKER_01,male,151.23,female,0.805,female,male,True,20
+8 How should Intensive Care adapt to cope with the wave of an aging population_,SPEAKER_04,male,144.01,female,0.999,female,female,False,46
+8 How should Intensive Care adapt to cope with the wave of an aging population_,SPEAKER_03,male,163.25,female,0.999,female,female,False,1
+Grabación de pantalla 2025-12-09 a la(s) 22.02.09 (1),SPEAKER_05,male,150.45,female,0.999,female,female,False,14
+Grabación de pantalla 2025-12-09 a la(s) 22.02.09,SPEAKER_05,male,150.45,female,0.999,female,female,False,14
+Srgunda tanda. Video 8 3G Giant,SPEAKER_01,male,146.71,female,0.98,female,male,True,38
+Video 13 How to tackle-003,SPEAKER_04,male,163.76,female,0.999,female,female,False,17
+Video 17 Controversies-004,SPEAKER_09,male,143.32,female,0.998,female,female,False,15
+Video 19 To feed-002,SPEAKER_00,male,163.41,female,0.999,female,female,False,5
+Video 19 To feed-002,SPEAKER_10,female,179.98,male,0.998,male,male,False,30
+Video 21 Should we monitorize-007,SPEAKER_10,male,161.61,female,0.999,female,female,False,14
+Video 23 A young man -009,SPEAKER_03,female,172.94,male,0.999,male,male,False,2
+Video 3 emergency care workers-019,SPEAKER_01,male,148.06,female,0.999,female,female,False,6
+Video 3 emergency care workers-019,SPEAKER_06,male,151.28,female,0.999,female,female,False,2
+Video 35 Pro_con debate-014,SPEAKER_10,female,210.05,male,0.999,male,male,False,4
+Video 35 Pro_con debate-014,SPEAKER_05,female,170.44,male,0.994,male,male,False,3
+Video 37 Post-ICU syndrome-013,SPEAKER_00,male,154.44,female,0.999,female,female,False,1
+Video 5 avoiding polypharmacy-001,SPEAKER_07,male,163.84,female,0.998,female,female,False,24
+Video 5 avoiding polypharmacy-001,SPEAKER_02,male,162.42,female,0.999,female,female,False,9
+Video 7 independent pharmacist-016,SPEAKER_06,male,152.04,female,0.999,female,female,False,24
+Video 9 How can I decide-008,SPEAKER_13,male,162.89,female,0.999,female,female,False,15
+Video 9 How can I decide-008,SPEAKER_09,male,94.62,female,0.999,female,male,True,3
