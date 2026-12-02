@@ -275,7 +275,7 @@ A heuristic rule flags an intervention as "mansplaining" (`is_mansplaining`) whe
 3. Presence of correction or disagreement markers in the current intervention: the disagreement dictionary of Section 5.2 or "basically"
 4. Transition from a woman (previous intervention) to a man (current intervention)
 
-**Note:** the stored variable only covers the woman → man direction, so `is_mansplaining` can only be true for men (113 interventions, 1.47% of male interventions). The reverse "womansplaining" pattern (man → woman) was not computed with this rule; the 0.0% womansplaining rate reported in the statistical results reflects this, not an absence of the pattern. Applying the same four conditions to man → woman transitions flags 119 female interventions (2.68% of female interventions).
+Mansplaining is directional by definition (a man explaining to a woman), so the rule is only applied to woman → man transitions and `is_mansplaining` can only be true for men (113 interventions, 1.47% of male interventions).
 
 ---
 

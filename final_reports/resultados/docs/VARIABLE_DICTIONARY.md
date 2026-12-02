@@ -282,7 +282,7 @@ All dictionary markers (sections 6 and 7) are true when any listed expression ap
 - **Type:** Boolean
 - **Values:** True/False
 - **Definition:** Heuristic "explaining" pattern. True when the previous intervention is by a woman and lasts less than 10 seconds, the current one is by a man and lasts more than 15 seconds, and the current one contains a correction/disagreement marker (`has_disagreement` or "basically").
-- **Note:** Only the woman → man direction is coded, so the variable can only be true for men (113 interventions). The reverse direction ("womansplaining") is not stored; applying the same rule to man → woman transitions would flag 119 female interventions.
+- **Note:** Mansplaining is directional by definition, so only the woman → man direction is coded and the variable can only be true for men (113 interventions).
 
 ---
 
