@@ -60,13 +60,20 @@ no se pueden recuperar y no cambian ningún resultado.
 Entorno con el que se validó: spaCy 3.8.11 + en_core_web_lg 3.8.0,
 pysentimiento 0.7.3, transformers 4.57.6, pandas 2.2.3 (ver requirements_nlp.txt).
 
+Con --match word los diccionarios se buscan como palabras completas (nada de
+letras o dígitos pegados antes o después), lo que elimina coincidencias como
+"but" en "contribute" pero también deja de contar plurales ("colleagues",
+"experts"). El valor por defecto, substring, es el que reproduce csv_cleaned.
+
 Uso:
     python src/08_linguistic_features.py                    # modifica csv_cleaned en el sitio
     python src/08_linguistic_features.py --output-dir otra/carpeta
+    python src/08_linguistic_features.py --match word --output-dir final_reports/csv_cleaned_word
 """
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -159,8 +166,24 @@ SHORT_TEXT_TOKENS = 5              # lexical_diversity = 1.0 si word_count <= 5
 CONTENT_POS = {"NOUN", "PROPN", "ADJ"}
 
 
-def contains_any(text, terms):
-    return any(term in text for term in terms)
+MATCH_MODES = ("substring", "word")
+
+
+def make_matcher(terms, match="substring"):
+    """Devuelve una función texto -> bool para una lista de expresiones.
+
+    substring: la expresión puede aparecer dentro de otra palabra (regla original;
+               "but" también encaja en "contribute").
+    word:      la expresión debe aparecer como palabra(s) completa(s): ni antes ni
+               después puede haber una letra o dígito ("but" no encaja en
+               "contribute", "colleague" tampoco en "colleagues").
+    """
+    if match == "substring":
+        return lambda text: any(term in text for term in terms)
+    if match == "word":
+        pattern = re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, terms)) + r")(?!\w)")
+        return lambda text: pattern.search(text) is not None
+    raise ValueError(f"match debe ser uno de {MATCH_MODES}: {match!r}")
 
 
 def load_models():
@@ -173,7 +196,7 @@ def load_models():
     return nlp, sentiment, emotion
 
 
-def add_features(df, nlp, sentiment_analyzer, emotion_analyzer):
+def add_features(df, nlp, sentiment_analyzer, emotion_analyzer, match="substring"):
     missing = [c for c in BASE_COLS if c not in df.columns]
     if missing:
         raise ValueError(f"faltan columnas de 07_clean_reports.py: {missing}")
@@ -209,23 +232,23 @@ def add_features(df, nlp, sentiment_analyzer, emotion_analyzer):
         echo.append(round(len(cur & prev) / len(prev), 3) if prev else 0.0)
 
     # --- diccionarios ----------------------------------------------------------
-    has = {name: lower.map(lambda s, terms=terms: contains_any(s, terms))
+    has = {name: lower.map(make_matcher(terms, match))
            for name, terms in [
                ("has_hedge", HEDGES), ("has_apology", APOLOGY),
                ("has_courtesy", COURTESY), ("has_agreement", AGREEMENT),
                ("has_disagreement", DISAGREEMENT), ("has_title", TITLES),
                ("has_vulnerability", VULNERABILITY),
            ]}
-    has_attribution = has["has_title"] | lower.map(lambda s: contains_any(s, ATTRIBUTION))
+    has_attribution = has["has_title"] | lower.map(make_matcher(ATTRIBUTION, match))
     is_backchannel = (word_count <= BACKCHANNEL_MAX_TOKENS) & lower.map(
-        lambda s: contains_any(s, BACKCHANNEL)).values
+        make_matcher(BACKCHANNEL, match)).values
 
     # --- dinámica de turnos ----------------------------------------------------
     latency = (df["start_time"] - df["end_time"].shift()).round(2).fillna(0.0)
     interruption_success = df["interrupts_previous"].astype(bool) & (
         df["duration"] > INTERRUPTION_SUCCESS_MIN_S)
 
-    correction = has["has_disagreement"] | lower.map(lambda s: contains_any(s, CORRECTION))
+    correction = has["has_disagreement"] | lower.map(make_matcher(CORRECTION, match))
     is_mansplaining = (
         (df["gender"] == "male")
         & (df["gender"].shift() == "female")
@@ -266,6 +289,10 @@ def main():
                         help="CSV de 07_clean_reports.py (por defecto: final_reports/csv_cleaned)")
     parser.add_argument("--output-dir", default=None,
                         help="destino (por defecto: sobrescribe los CSV de entrada)")
+    parser.add_argument("--match", choices=MATCH_MODES, default="substring",
+                        help="cómo se buscan las expresiones de los diccionarios: "
+                             "substring (regla original, reproduce csv_cleaned) o "
+                             "word (palabras completas)")
     args = parser.parse_args()
 
     input_dir = Path(args.input_dir)
@@ -280,6 +307,7 @@ def main():
     print("=" * 70)
     print(f"Entrada: {input_dir.resolve()}")
     print(f"Salida:  {output_dir.resolve()}")
+    print(f"Diccionarios: búsqueda por {'subcadena' if args.match == 'substring' else 'palabra completa'}")
     print("Cargando spaCy (en_core_web_lg) y pysentimiento...")
     nlp, sentiment_analyzer, emotion_analyzer = load_models()
     print("-" * 70)
@@ -288,7 +316,7 @@ def main():
     for i, path in enumerate(files, 1):
         # round_trip: no alterar los decimales de duration/start/end al reescribir
         df = pd.read_csv(path, float_precision="round_trip")
-        out = add_features(df, nlp, sentiment_analyzer, emotion_analyzer)
+        out = add_features(df, nlp, sentiment_analyzer, emotion_analyzer, match=args.match)
         out.to_csv(output_dir / path.name, index=False)
         total += len(out)
         print(f"  [{i}/{len(files)}] {path.name[:60]:60s} {len(out):5d} filas")
