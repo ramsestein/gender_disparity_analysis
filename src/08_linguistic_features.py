@@ -28,8 +28,8 @@ Definiciones operativas (todas se calculan por sesión, fila a fila):
                       (3 decimales; 0 en la primera fila o si la anterior no
                       tiene lemas de contenido).
 
-  Diccionarios (búsqueda de subcadena sobre el texto en minúsculas; p. ej.
-  "probably" también se activa con "improbably", "but" con "contribute"):
+  Diccionarios (sobre el texto en minúsculas; por defecto como palabras
+  completas, ver --match más abajo):
     has_hedge, has_apology, has_courtesy, has_agreement, has_disagreement,
     has_title, has_vulnerability  ->  listas HEDGES, APOLOGY, ...
     has_attribution   has_title o alguna expresión de ATTRIBUTION.
@@ -50,25 +50,32 @@ Definiciones operativas (todas se calculan por sesión, fila a fila):
                 (finiteautomata/bertweet-base-emotion-analysis)
 
 Nota sobre los diccionarios: este script reconstruye el paso original, cuyo
-código no se conservó. Las reglas y listas se han inferido contrastándolas con
-los CSV de final_reports/csv_cleaned usados en el estudio y reproducen el 100 %
-de los valores de las 20 columnas en las 12.138 intervenciones (ver
-validación en el README). Términos del diccionario original que nunca
-aparecen en el corpus, o que solo aparecen junto a otro término de la lista,
-no se pueden recuperar y no cambian ningún resultado.
+código no se conservó. Las reglas y listas se infirieron contrastándolas con
+los CSV de final_reports/csv_cleaned de la versión original del estudio; con
+--match substring reproducen el 100 % de los valores de las 20 columnas en las
+12.138 intervenciones. Términos del diccionario original que nunca aparecen en
+el corpus, o que solo aparecen junto a otro término de la lista, no se pueden
+recuperar y no cambian ningún resultado.
 
 Entorno con el que se validó: spaCy 3.8.11 + en_core_web_lg 3.8.0,
 pysentimiento 0.7.3, transformers 4.57.6, pandas 2.2.3 (ver requirements_nlp.txt).
 
-Con --match word los diccionarios se buscan como palabras completas (nada de
-letras o dígitos pegados antes o después), lo que elimina coincidencias como
-"but" en "contribute" pero también deja de contar plurales ("colleagues",
-"experts"). El valor por defecto, substring, es el que reproduce csv_cleaned.
+Búsqueda en los diccionarios (--match):
+    word       (por defecto) cada expresión debe aparecer como palabra(s)
+               completa(s): no puede haber letras o dígitos pegados antes o
+               después. Evita coincidencias como "but" en "contribute" o
+               "agree" en "disagree". Por eso las listas incluyen también los
+               plurales de los títulos y "agreed"/"agreement".
+    substring  regla de la versión original del estudio: la expresión puede
+               aparecer dentro de otra palabra ("probably" en "improbably").
+               Con esta opción el script reproduce byte a byte el csv_cleaned
+               original (los plurales y formas añadidas son subcadenas de
+               términos que ya estaban y no cambian nada).
 
 Uso:
     python src/08_linguistic_features.py                    # modifica csv_cleaned en el sitio
     python src/08_linguistic_features.py --output-dir otra/carpeta
-    python src/08_linguistic_features.py --match word --output-dir final_reports/csv_cleaned_word
+    python src/08_linguistic_features.py --match substring  # versión original
 """
 
 import argparse
@@ -129,6 +136,8 @@ AGREEMENT = [
     "agree", "absolutely", "exactly", "that's right", "good point",
     "you're right", "right", "definitely", "indeed", "correct", "precisely",
     "fair enough", "spot on", "concur",
+    # formas que la búsqueda por palabra completa no cubre con "agree"
+    "agreed", "agreement",
 ]
 
 DISAGREEMENT = [
@@ -141,6 +150,9 @@ TITLES = [
     "doctor", "dr.", "professor", "prof.", "colleague", "expert",
     "associate", "specialist", "sir", "fellow", "director", "dean", "madam",
     "chairman",
+    # plurales que la búsqueda por palabra completa no cubre con el singular
+    "colleagues", "doctors", "experts", "professors", "specialists",
+    "fellows", "directors", "associates",
 ]
 
 VULNERABILITY = [
@@ -289,10 +301,10 @@ def main():
                         help="CSV de 07_clean_reports.py (por defecto: final_reports/csv_cleaned)")
     parser.add_argument("--output-dir", default=None,
                         help="destino (por defecto: sobrescribe los CSV de entrada)")
-    parser.add_argument("--match", choices=MATCH_MODES, default="substring",
+    parser.add_argument("--match", choices=MATCH_MODES, default="word",
                         help="cómo se buscan las expresiones de los diccionarios: "
-                             "substring (regla original, reproduce csv_cleaned) o "
-                             "word (palabras completas)")
+                             "word (palabras completas, por defecto) o substring "
+                             "(regla de la versión original del estudio)")
     args = parser.parse_args()
 
     input_dir = Path(args.input_dir)

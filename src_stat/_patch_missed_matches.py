@@ -1,6 +1,8 @@
 """
 _patch_missed_matches.py
 ========================
+Los casos se leen de config/manual_matches.csv (columnas: session_stem,
+speaker, person_name, notes). El listado inferior documenta la justificación.
 Corrige speakers que se presentaron con errores de transcripción
 y no fueron captados por enrich_speakers.py.
 
@@ -47,43 +49,11 @@ EXCEL_ADD_COLS = [
 
 excel_df = pd.read_excel(EXCEL_PATH, sheet_name="Grouped participants")
 
-# Correcciones: (csv_stem, speaker, excel_person_name)
-CORRECTIONS = [
-    # Tanda 1
-    ("20 The consensus guideline on shock and haemodynamic monitoring- Why should I follow it__report",
-     "SPEAKER_05", "Christian Jung"),
-    ("Video 3 emergency care workers-019_report",
-     "SPEAKER_02", "Jos Latour"),
-    ("20 The consensus guideline on shock and haemodynamic monitoring- Why should I follow it__report",
-     "SPEAKER_09", "Jean-Louis Teboul"),
-    ("Video 1 Therapeutic challanges-011_report",
-     "SPEAKER_00", "Richard Bourne"),
-    # Tanda 2 — validadas por auto-presentación en transcripción
-    ("13 Interactive session - Is armcuff enough for monitoring extracorporeal support__report",
-     "SPEAKER_03", "Mohamed Alebsawy"),
-    ("46_How_promote_inclusion_disability_report",
-     "SPEAKER_09", "Margarita Borislavova"),
-    ("Video 3 emergency care workers-019_report",
-     "SPEAKER_03", "Stephan Katzenschlager"),
-    ("53_Should_intensivist_be_in_ED_report",
-     "SPEAKER_03", "Kevin Roedl"),
-    # Tanda 3 — validadas por presentación de terceros en transcripción
-    # Elena Sancho Ferrando: SPEAKER_06 (=Gaetano Perchiazzi) y SPEAKER_05 la llaman "Elena"
-    #   mientras presenta el caso clínico; ella es la ponente principal de Video 11
-    ("Video 11 When intubating_report",
-     "SPEAKER_04", "Elena Sancho Ferrando"),
-    # Eleonora Balzani: SPEAKER_02 la llama "Dr. Balsani" (ASR de Balzani) en sesión 32
-    ("32 Debate - Post-ICU outpatient clinic- Does it change my patient outcomes__report",
-     "SPEAKER_03", "Eleonora Balzani"),
-    # Ana-Maria Ioan: SPEAKER_04 se auto-presenta como "Ana Maria Yuan [Ioan] from Madrid Spain"
-    #   y llama a Rita Fernández "my co-moderator" — SPEAKER_04 ES Ana-Maria Ioan
-    ("32 Debate - Post-ICU outpatient clinic- Does it change my patient outcomes__report",
-     "SPEAKER_04", "Ana-Maria Ioan"),
-    # Luigi Zattera: SPEAKER_02 (=Emilio Rodriguez-Ruiz) lo presenta como
-    #   "my colleague from the next committee, Luigi Sátera [Zattera]" en Video 12
-    ("Segunda tanda. Video 12 Interactive_report",
-     "SPEAKER_01", "Luigi Zattera"),
-]
+# Correcciones: (session_stem, speaker, person_name) — leídas de CSV
+CONFIG_PATH = Path(__file__).resolve().parent / "config" / "manual_matches.csv"
+corrections_df = pd.read_csv(CONFIG_PATH).fillna("")
+CORRECTIONS = list(corrections_df[["session_stem", "speaker", "person_name"]]
+                   .itertuples(index=False, name=None))
 
 log_df   = pd.read_csv(LOG_PATH)
 new_logs = []

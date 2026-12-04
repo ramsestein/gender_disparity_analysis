@@ -10,7 +10,7 @@ import glob
 BASE      = Path(__file__).resolve().parent.parent
 CSV_DIR   = BASE / "final_reports" / "resultados" / "csv"
 FIG_DIR   = BASE / "final_reports" / "resultados" / "graficos"
-CLEAN_DIR = BASE / "final_reports" / "csv_cleaned"
+CLEAN_DIR = BASE / "final_reports" / "csv_merged"
 
 # Cargar gender map desde user_level
 udf = pd.read_csv(CSV_DIR / "user_level_enriched_with_clusters.csv")
@@ -24,7 +24,7 @@ session_trans = []
 
 csv_files = sorted(glob.glob(str(CLEAN_DIR / "*.csv")))
 if not csv_files:
-    CLEAN_DIR2 = BASE / "final_reports" / "csv_cleaned"
+    CLEAN_DIR2 = BASE / "final_reports" / "csv_merged"
     csv_files  = sorted(glob.glob(str(CLEAN_DIR2 / "*.csv")))
 
 for fpath in csv_files:

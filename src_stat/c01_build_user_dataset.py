@@ -44,15 +44,19 @@ def build_user_dataset():
     # ------------------------------------------------------------------
     # 3. Definir columnas booleanas y numéricas para agregar
     # ------------------------------------------------------------------
-    bool_cols = [
+    structural_bools = [
         'has_overlap', 'interrupts_previous', 'interrupted_by_next',
-        'interruption_success', 'has_hedge', 'has_disagreement',
-        'has_agreement', 'has_apology', 'has_courtesy', 'is_question',
-        'has_vulnerability', 'has_title', 'has_attribution',
-        'is_backchannel', 'is_mansplaining'
+        'interruption_success'
+    ]
+    attitude_bools = [
+        'has_hedge', 'has_disagreement', 'has_agreement', 'has_apology',
+        'has_courtesy', 'is_question', 'has_vulnerability', 'has_title',
+        'has_attribution', 'is_backchannel', 'is_mansplaining'
     ]
     # Filtrar solo las que existen
-    bool_cols = [c for c in bool_cols if c in df.columns]
+    structural_bools = [c for c in structural_bools if c in df.columns]
+    attitude_bools = [c for c in attitude_bools if c in df.columns]
+    bool_cols = structural_bools + attitude_bools
 
     numeric_cols = [
         'duration', 'word_count', 'wpm', 'lexical_diversity',
@@ -61,9 +65,11 @@ def build_user_dataset():
     ]
     numeric_cols = [c for c in numeric_cols if c in df.columns]
 
-    # Asegurar tipos numéricos
-    for c in bool_cols:
+    # Asegurar tipos numéricos: estructurales → int; actitud → proporción (0-1)
+    for c in structural_bools:
         df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0).astype(int)
+    for c in attitude_bools:
+        df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0)
     for c in numeric_cols:
         df[c] = pd.to_numeric(df[c], errors='coerce').fillna(0)
 

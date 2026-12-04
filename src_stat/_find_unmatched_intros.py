@@ -16,7 +16,7 @@ import pandas as pd
 from rapidfuzz import fuzz, process as rfprocess
 
 BASE       = Path(__file__).resolve().parent.parent
-CSV_DIR    = BASE / "final_reports" / "csv_cleaned"
+CSV_DIR    = BASE / "final_reports" / "csv_merged"
 EXCEL_PATH = BASE / "esicm_talks_grouped_9_groups_new.xlsx"
 OUT_PATH   = BASE / "final_reports" / "csv_enriched" / "unmatched_intros.csv"
 

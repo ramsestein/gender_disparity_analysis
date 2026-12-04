@@ -3,10 +3,11 @@ Compara el comportamiento de los NEXT members identificados
 vs el resto de moderadores del corpus.
 """
 import os, glob, pandas as pd, numpy as np
+from pathlib import Path
 from scipy import stats
 from scipy.stats import norm
 
-base = r'c:\Users\Ramsés\Desktop\Proyectos\gender_diaparity\final_reports\csv_enriched'
+base = str(Path(__file__).resolve().parent.parent / "final_reports" / "csv_enriched")
 files = [f for f in glob.glob(os.path.join(base, '*.csv'))
          if 'match_log' not in f and 'next_member' not in f]
 

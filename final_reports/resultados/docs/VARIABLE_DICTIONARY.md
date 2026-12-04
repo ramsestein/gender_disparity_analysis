@@ -114,7 +114,7 @@ This document provides complete definitions of all extracted and calculated vari
 ### `is_backchannel`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Identifies short "supportive speech" interventions or verbal feedback that do not intend to take the speaking turn. True when the intervention has at most 2 spaCy tokens (punctuation included, e.g. "okay.") and contains one of "okay", "yeah", "right", "i see", "sure", "mhm" (substring, lowercased). There is no duration threshold.
+- **Definition:** Identifies short "supportive speech" interventions or verbal feedback that do not intend to take the speaking turn. True when the intervention has at most 2 spaCy tokens (punctuation included, e.g. "okay.") and contains one of "okay", "yeah", "right", "i see", "sure", "mhm" (whole words, lowercased). There is no duration threshold.
 
 ---
 
@@ -160,7 +160,7 @@ This document provides complete definitions of all extracted and calculated vari
 
 ## 6. Pragmatic Markers
 
-All dictionary markers (sections 6 and 7) are true when any listed expression appears as a **substring** of the lowercased text. Substring matching also fires inside longer words: "probably" matches "improbably", "but" matches "contribute" or "distribution", "agree" matches "disagree", "right" matches "alright". The lists below are complete.
+All dictionary markers (sections 6 and 7) are true when any listed expression appears in the lowercased text as **whole word(s)** (no letter or digit immediately before or after), so "but" does not match "contribute", "agree" does not match "disagree" and "right" does not match "alright". The lists below are complete. The first version of the study used plain substring matching, reproducible with `src/08_linguistic_features.py --match substring`.
 
 ### `has_hedge`
 - **Type:** Boolean
@@ -189,13 +189,13 @@ All dictionary markers (sections 6 and 7) are true when any listed expression ap
 ### `has_agreement`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates expression of conformity or agreement. Because "agree" is a substring of "disagree", interventions with "disagree" are also flagged as agreement.
-- **Dictionary:** "agree", "absolutely", "exactly", "that's right", "good point", "you're right", "right", "definitely", "indeed", "correct", "precisely", "fair enough", "spot on", "concur"
+- **Definition:** Indicates expression of conformity or agreement.
+- **Dictionary:** "agree", "absolutely", "exactly", "that's right", "good point", "you're right", "right", "definitely", "indeed", "correct", "precisely", "fair enough", "spot on", "concur", "agreed", "agreement"
 
 ### `has_disagreement`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Indicates expression of discrepancy, contrast, or disagreement. The very frequent "but" (also matched inside other words) makes this a broad contrast marker (24.8% of interventions).
+- **Definition:** Indicates expression of discrepancy, contrast, or disagreement. The very frequent "but" makes this a broad contrast marker (24.4% of interventions).
 - **Dictionary:** "disagree", "however", "but", "not necessarily", "actually", "rather", "although", "instead", "despite", "on the other hand", "contrary", "i am not sure"
 
 ---
@@ -206,12 +206,12 @@ All dictionary markers (sections 6 and 7) are true when any listed expression ap
 - **Type:** Boolean
 - **Values:** True/False
 - **Definition:** Indicates the use of academic or professional titles or role nouns when referring to other participants or oneself.
-- **Dictionary:** "doctor", "dr.", "professor", "prof.", "colleague", "expert", "associate", "specialist", "sir", "fellow", "director", "dean", "madam", "chairman" (substring rule: e.g. "associate" also matches "associated", "dean" matches surnames containing it)
+- **Dictionary:** "doctor", "dr.", "professor", "prof.", "colleague", "expert", "associate", "specialist", "sir", "fellow", "director", "dean", "madam", "chairman", "colleagues", "doctors", "experts", "professors", "specialists", "fellows", "directors", "associates"
 
 ### `has_attribution`
 - **Type:** Boolean
 - **Values:** True/False
-- **Definition:** Intended to capture explicit recognition of idea authorship. Operationally, true when `has_title` is true **or** the text contains "as you said" or "as mentioned". Every intervention with a title therefore also counts as an attribution: 692 of the 726 attributions come from the title dictionary.
+- **Definition:** Intended to capture explicit recognition of idea authorship. Operationally, true when `has_title` is true **or** the text contains "as you said" or "as mentioned". Every intervention with a title therefore also counts as an attribution: 576 of the 608 attributions come from the title dictionary.
 
 ---
 
@@ -282,7 +282,7 @@ All dictionary markers (sections 6 and 7) are true when any listed expression ap
 - **Type:** Boolean
 - **Values:** True/False
 - **Definition:** Heuristic "explaining" pattern. True when the previous intervention is by a woman and lasts less than 10 seconds, the current one is by a man and lasts more than 15 seconds, and the current one contains a correction/disagreement marker (`has_disagreement` or "basically").
-- **Note:** Mansplaining is directional by definition, so only the woman → man direction is coded and the variable can only be true for men (113 interventions).
+- **Note:** Mansplaining is directional by definition, so only the woman → man direction is coded and the variable is computed only for men (112 interventions; one of them belongs to a speaker later reclassified as female by the given-name validation).
 
 ---
 

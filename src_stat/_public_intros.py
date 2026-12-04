@@ -33,7 +33,7 @@ matched_log  = pd.read_csv(BASE / "final_reports/csv_enriched/match_log.csv")
 matched_keys = set(zip(matched_log["session"], matched_log["speaker"]))
 
 rows = []
-for csv_path in sorted((BASE / "final_reports/csv_cleaned").glob("*.csv")):
+for csv_path in sorted((BASE / "final_reports/csv_merged").glob("*.csv")):
     stem = csv_path.stem
     df   = pd.read_csv(csv_path)
     for speaker, grp in df.groupby("speaker"):

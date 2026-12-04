@@ -797,7 +797,13 @@ def analyze_cluster_gender_cross(df_profile, feature_cols, best_k):
                 'significant': sig
             })
 
-        cluster_df = pd.DataFrame(cluster_results).sort_values('p_value')
+        if cluster_results:
+            cluster_df = pd.DataFrame(cluster_results).sort_values('p_value')
+        else:
+            cluster_df = pd.DataFrame(columns=[
+                'cluster', 'cluster_name', 'variable', 'mean_female',
+                'mean_male', 'diff_pct', 'cohens_d', 'U_statistic',
+                'p_value', 'significant'])
         all_results.extend(cluster_results)
 
         # Mostrar significativos

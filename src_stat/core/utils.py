@@ -12,7 +12,7 @@ import statsmodels.formula.api as smf
 
 # Dynamically determine the base path (go up two levels from src_stat/publication)
 BASE_PATH = Path(__file__).resolve().parent.parent.parent
-INPUT_DIR = BASE_PATH / "final_reports" / "csv_cleaned"
+INPUT_DIR = BASE_PATH / "final_reports" / "csv_merged"
 OUTPUT_DIR = BASE_PATH / "final_reports" / "resultados"
 FIG_DIR = OUTPUT_DIR / "graficos"
 
@@ -41,17 +41,17 @@ def load_data():
             if 'num_imperatives' not in df.columns:
                 df['num_imperatives'] = 0 # Placeholder if NLP was not run for this
             
-            # 3. Indices
-            df['conflict_score'] = (df['has_disagreement'].astype(int) * 2 + 
-                                     df['num_imperatives'] + 
-                                     df['interrupts_previous'].astype(int) - 
-                                     df['has_agreement'].astype(int) - 
-                                     df['has_courtesy'].astype(int))
+            # 3. Indices (los marcadores de actitud entran como proporción 0-1)
+            df['conflict_score'] = (df['has_disagreement'] * 2 +
+                                     df['num_imperatives'] +
+                                     df['interrupts_previous'] -
+                                     df['has_agreement'] -
+                                     df['has_courtesy'])
             
-            df['assertiveness_score'] = (df['num_imperatives'] * 2 + 
-                                          df['has_disagreement'].astype(int) + 
-                                          (1 - df['has_hedge'].astype(int)) + 
-                                          (1 - df['has_apology'].astype(int)))
+            df['assertiveness_score'] = (df['num_imperatives'] * 2 +
+                                          df['has_disagreement'] +
+                                          (1 - df['has_hedge']) +
+                                          (1 - df['has_apology']))
             
             # 4. Temporal Phases
             total_dur = df['end_time'].max() if not df.empty else 1
@@ -63,11 +63,17 @@ def load_data():
             df['interruption_climate'] = df['interrupted_by_next'].rolling(window=5, min_periods=1).mean()
             df['climate_type'] = df['interruption_climate'].apply(lambda x: 'hostile' if x > 0.3 else ('calm' if x < 0.1 else 'neutral'))
             
-            # Ensure boolean-like columns are numeric
-            bool_cols = CATEGORICAL_VARS + ['has_vulnerability', 'has_title', 'has_attribution', 'is_backchannel']
-            for col in bool_cols:
+            # Estructurales → int (0/1); marcadores de actitud → proporción (0-1)
+            structural_bools = ['has_overlap', 'interrupts_previous',
+                                'interrupted_by_next', 'interruption_success']
+            for col in structural_bools:
                 if col in df.columns:
                     df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0).astype(int)
+            for col in ['has_hedge', 'has_disagreement', 'has_agreement', 'has_apology',
+                        'has_courtesy', 'is_question', 'has_vulnerability', 'has_title',
+                        'has_attribution', 'is_backchannel']:
+                if col in df.columns:
+                    df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
             
             all_data.append(df)
         except Exception as e:

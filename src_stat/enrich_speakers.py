@@ -37,7 +37,7 @@ from rapidfuzz import fuzz
 
 # ── paths ──────────────────────────────────────────────────────────────────────
 BASE       = Path(__file__).resolve().parent.parent
-CSV_DIR    = BASE / "final_reports" / "csv_cleaned"
+CSV_DIR    = BASE / "final_reports" / "csv_merged"
 OUT_DIR    = BASE / "final_reports" / "csv_enriched"
 EXCEL_PATH = BASE / "esicm_talks_grouped_9_groups_new.xlsx"
 OUT_DIR.mkdir(parents=True, exist_ok=True)

@@ -17,6 +17,7 @@ Retrospective observational study of automated conversational analysis based on 
 Work is conducted with three complementary units:
 
 - **Intervention**: continuous segment of speech from a single speaker, delimited by silence exceeding 0.5 seconds or by speaker change identified through automatic diarization. Constitutes the primary analysis unit (N=12,138).
+- **Turn**: consecutive interventions of the same speaker merged into a single turn by `src_stat/c00_merge_consecutive_speakers.py` (N=4,381). The whole statistical pipeline is run for both units: interventions (`src_stat/_run_pipeline_from_xlsx.py --unit intervention`, results in `final_reports/resultados_intervenciones` and `STATISTICAL_RESULTS.md`) and turns (`--unit turn`, results in `final_reports/resultados` and `STATISTICAL_RESULTS_TURNS.md`).
 - **User**: each unique participant within each session (`user_id = session + "__" + speaker`), unit used for clustering analyses and aggregated predictive modeling (N=652).
 - **Session**: the complete debate, unit used for analyzing structural predictors of bias (N=75).
 
@@ -121,13 +122,13 @@ A minimum score threshold of 70/100 is established to accept automatic matching.
 | Category | N | % |
 |-----------|---|---|
 | Automatically identified | 90 | 13.8% |
-| Manually corrected | 4 | 0.6% |
-| Unidentified (anonymous audience) | 558 | 85.6% |
+| Added by manual review | 12 | 1.8% |
+| Unidentified (anonymous audience) | 550 | 84.4% |
 | **Total unique speakers** | **652** | **100%** |
 
-The 558 unidentified speakers correspond mostly to audience interventions during Q&A sessions, where the intervenient's name is not recorded in official registers.
+The 550 unidentified speakers correspond mostly to audience interventions during Q&A sessions, where the intervenient's name is not recorded in official registers.
 
-**Enriched Variables:** For the 94 identified speakers, six professional metadata variables were incorporated:
+**Enriched Variables:** For the 102 identified speakers, six professional metadata variables were incorporated:
 
 - `Role`: Speaker / Moderator / Public
 - `Group`: one of 9 ESICM topic areas (Sepsis/Infection, Respiratory, Haemodynamics, Neuro, Renal/Metabolic, Ethics/EoL/Communication, Education/Professional Development, AI/Digital Health, Perioperative/Emergency)
@@ -174,7 +175,7 @@ As a complementary analysis, the list of 2,339 members of the **ESICM Next** pro
 
 **Result:** 15 of the 2,339 Next Members (0.6%) were identified as participants in the recorded sessions. 7 were matched automatically via fuzzy matching; 8 additional members were identified through manual review of transcriptions (self-introductions and third-party introductions), required because Whisper ASR transcription errors distorted their names beyond the fuzzy matching threshold. Of the 15, 12 acted as moderators and 3 as speakers; none appeared as anonymous audience members.
 
-A Mann-Whitney U comparison of Next Members (486 interventions) versus non-Next identified moderators (765 interventions) found one statistically significant difference: **Next Members emitted interruptions at a significantly lower rate** (0.014 vs 0.041; p = 0.009, Mann-Whitney U, r = 0.074). No significant differences were found for duration, received interruptions, or overlap (all p > 0.20).
+A Mann-Whitney U comparison of Next Members (486 interventions) versus non-Next identified moderators (765 interventions) found one statistically significant difference: **Next Members emitted interruptions at a significantly lower rate** (0.014 vs 0.041; p = 0.009, Mann-Whitney U, r = 0.074). No significant differences were found for duration, received interruptions, or overlap (all p > 0.20). At the turn level (consecutive interventions merged) the difference is not significant (0.082 vs 0.101; p = 0.54).
 
 **Methodological conclusion:** With n=15 identified Next Members and 486 interventions, the sample is sufficient to detect the one significant finding (lower emitted interruption rate). This may reflect a behavioral profile typical of junior researchers, or partly the predominantly female composition of the identified NEXT group (78% female interventions). Stratified analysis by Next program membership remains exploratory.
 
@@ -199,7 +200,9 @@ The spaCy natural language processing model (en_core_web_lg) is applied to the *
 
 ### 5.2 Pragmatic Analysis
 
-Lexical pattern dictionaries are implemented to identify pragmatic markers relevant to conversational power dynamics. A marker is present when any of its expressions appears as a **substring** of the lowercased text. Substring matching also fires inside longer words: for example "probably" matches "improbably", "but" matches "contribute" or "distribution", "agree" matches "disagree", and "right" matches "alright". The complete dictionaries are:
+Lexical pattern dictionaries are implemented to identify pragmatic markers relevant to conversational power dynamics. A marker is present when any of its expressions appears in the lowercased text as **whole word(s)**, i.e. not preceded or followed by a letter or digit. This avoids false matches inside longer words ("but" in "contribute" or "distribution", "agree" in "disagree", "right" in "alright", "probably" in "improbably"); for the same reason the dictionaries include the plural forms of the title nouns and "agreed"/"agreement".
+
+The first version of the study matched expressions as plain substrings. That rule can still be reproduced with `src/08_linguistic_features.py --match substring` (it regenerates the original `csv_cleaned` byte for byte). The change of rule does not alter the significance of any intervention-level gender test (p01–p02) in either unit of analysis; in the user-level analyses a few comparisons that were close to p = 0.05 cross the threshold in one direction or the other (the last section of `STATISTICAL_RESULTS.md` and `STATISTICAL_RESULTS_TURNS.md` lists them). The complete dictionaries are:
 
 **Hedges:** "i think", "maybe", "perhaps", "probably", "possibly", "sort of", "kind of", "somewhat", "about", "quite", "might", "around", "could be", "i guess", "usually", "basically", "almost", "likely", "i believe", "rather", "tend to", "it seems", "in my opinion", "i feel", "to be honest", "broadly", "i suspect", "pretty much", "i suppose", "generally", "roughly", "i assume", "virtually", "to my knowledge".
 
@@ -209,15 +212,15 @@ Lexical pattern dictionaries are implemented to identify pragmatic markers relev
 
 **Vulnerability markers:** "i'm not sure", "i am not sure", "i don't know", "hard to say", "not certain", "i cannot say".
 
-**Agreement markers:** "agree", "absolutely", "exactly", "that's right", "good point", "you're right", "right", "definitely", "indeed", "correct", "precisely", "fair enough", "spot on", "concur".
+**Agreement markers:** "agree", "absolutely", "exactly", "that's right", "good point", "you're right", "right", "definitely", "indeed", "correct", "precisely", "fair enough", "spot on", "concur", "agreed", "agreement".
 
 **Disagreement markers:** "disagree", "however", "but", "not necessarily", "actually", "rather", "although", "instead", "despite", "on the other hand", "contrary", "i am not sure".
 
 ### 5.3 Academic Authority
 
-**Title usage:** Presence of any of "doctor", "dr.", "professor", "prof.", "colleague", "expert", "associate", "specialist", "sir", "fellow", "director", "dean", "madam", "chairman" (same substring rule).
+**Title usage:** Presence of any of "doctor", "dr.", "professor", "prof.", "colleague", "expert", "associate", "specialist", "sir", "fellow", "director", "dean", "madam", "chairman", "colleagues", "doctors", "experts", "professors", "specialists", "fellows", "directors", "associates" (same whole-word rule).
 
-**Idea attribution:** `has_attribution` is true when title usage is present **or** the text contains "as you said" or "as mentioned". Every intervention with a title is therefore also counted as an attribution (692 of the 726 attributions).
+**Idea attribution:** `has_attribution` is true when title usage is present **or** the text contains "as you said" or "as mentioned". Every intervention with a title is therefore also counted as an attribution (576 of the 608 attributions).
 
 ### 5.4 Affective Analysis
 
@@ -237,11 +240,11 @@ A high value indicates that the speaker is picking up vocabulary from the previo
 
 - **Latency (`latency_s`):** start of the current intervention minus end of the preceding one (2 decimals; 0 for the first intervention). Negative values indicate overlap.
 - **Interruption success:** the intervention interrupts the previous one (`interrupts_previous`) and lasts more than 2 seconds.
-- **Backchannel:** the intervention has at most 2 tokens (punctuation included, e.g. "okay.") and contains one of "okay", "yeah", "right", "i see", "sure", "mhm".
+- **Backchannel:** the intervention has at most 2 tokens (punctuation included, e.g. "okay.") and contains one of "okay", "yeah", "right", "i see", "sure", "mhm" (whole words).
 
 ### 5.7 Reproducibility
 
-The original code of the cleaning (Section 2.4) and linguistic extraction steps was not preserved. `src/07_clean_reports.py` and `src/08_linguistic_features.py` were reconstructed from the published data and reproduce byte for byte all 75 session files of `final_reports/csv_cleaned` (12,138 interventions, 33 columns) from the regenerated report-step output, using spaCy 3.8.11 with en_core_web_lg 3.8.0, pysentimiento 0.7.3 and transformers 4.57.6 (`requirements_nlp.txt`). Dictionary expressions that never occur in the corpus, or only occur together with another listed expression, cannot be recovered; they do not affect any value.
+The original code of the cleaning (Section 2.4) and linguistic extraction steps was not preserved. `src/07_clean_reports.py` and `src/08_linguistic_features.py` were reconstructed from the published data: with `--match substring` they reproduce byte for byte all 75 session files of the original `final_reports/csv_cleaned` (12,138 interventions, 33 columns) from the regenerated report-step output, using spaCy 3.8.11 with en_core_web_lg 3.8.0, pysentimiento 0.7.3 and transformers 4.57.6 (`requirements_nlp.txt`). Dictionary expressions that never occur in the corpus, or only occur together with another listed expression, cannot be recovered; they do not affect any value. The current results use the default whole-word matching (Section 5.2), which changes only the nine dictionary-based columns.
 
 ---
 
@@ -275,7 +278,7 @@ A heuristic rule flags an intervention as "mansplaining" (`is_mansplaining`) whe
 3. Presence of correction or disagreement markers in the current intervention: the disagreement dictionary of Section 5.2 or "basically"
 4. Transition from a woman (previous intervention) to a man (current intervention)
 
-Mansplaining is directional by definition (a man explaining to a woman), so the rule is only applied to woman → man transitions and `is_mansplaining` can only be true for men (113 interventions, 1.47% of male interventions).
+Mansplaining is directional by definition (a man explaining to a woman), so the rule is only applied to woman → man transitions and `is_mansplaining` is computed only for men (112 interventions, 1.4% of male interventions; one of them belongs to a speaker later reclassified as female by the given-name validation of Section 4.2).
 
 ---
 
@@ -287,11 +290,11 @@ Before selecting appropriate statistical tests, compliance with assumptions is s
 
 **Normality:** The Shapiro-Wilk test is applied to each continuous variable, segregated by gender. Since no variable meets the normality assumption (p < 0.001 in all cases), non-parametric tests are chosen.
 
-**Homoscedasticity:** Levene's test is applied to evaluate equality of variances between groups. Detected violations reinforce the decision to employ non-parametric methods.
+**Homoscedasticity:** Levene's test is applied to evaluate equality of variances between groups.
 
 ### 7.2 Group Comparison Tests
 
-**Continuous variables:** The Mann-Whitney U test is used, the non-parametric equivalent of the t-test, comparing rank distributions between groups without assuming normality.
+**Continuous variables:** The inferential summary and the FDR correction (`p01`, `p02`) use Welch's t-test (unequal variances), with Hedges' g as effect size. Because normality is rejected for every variable, the assumption check (`p09`) also reports the Mann-Whitney U test for each continuous variable; at the intervention level it additionally finds differences in latency, overlap duration and echoing score (p < 0.05) that Welch's t-test does not (see the assumption-check section of the statistical results).
 
 **Categorical variables:** The Chi-square test of independence is used to evaluate association between gender and binary or nominal variables.
 
@@ -335,9 +338,9 @@ ICC is calculated for each variable as the proportion of variance explained by d
 
 All estimates of differences between groups are accompanied by 95% confidence intervals, calculated using:
 
-**Bootstrap:** For mean differences, through resampling with replacement (10,000 iterations).
+**Normal approximation:** For mean differences, difference ± 1.96 × standard error (`p11`).
 
-**Wilson Score:** For proportions, a method providing better coverage than the Wald interval, especially with extreme proportions.
+**Wilson Score:** For each group's proportion, a method providing better coverage than the Wald interval, especially with extreme proportions. The difference between proportions uses difference ± 1.96 × standard error.
 
 ### 7.8 Bayesian Estimation of Gender Effects
 
@@ -396,7 +399,7 @@ Logistic regression model to predict interruption success, evaluating the increm
 
 - Automatic verification of parametric assumptions for each variable.
 - Partial correlation calculation controlling for confounders.
-- Complete confidence interval construction (bootstrap + Wilson Score).
+- Complete confidence interval construction (normal approximation + Wilson score).
 
 ### 8.5 Contextual and Temporal Analysis
 
@@ -488,7 +491,7 @@ Three unsupervised learning algorithms are applied over the 64 z-score standardi
 
 ### 9.3 Optimal Cluster Number Selection
 
-Silhouette Score evaluation for k between 2 and 10 identifies k=2 as the optimal solution (Silhouette=0.327), notably superior to solutions with k≥3 (Silhouette ≤0.09). The second best candidate (k=3) shows an abrupt Silhouette drop, confirming that the latent structure of the corpus is dichotomous and does not admit a finer robust segmentation.
+Silhouette Score evaluation for k between 2 and 10 identifies k=2 as the optimal solution (Silhouette=0.311 at the intervention level, 0.316 at the turn level), notably superior to solutions with k≥3 (Silhouette ≤0.09). The second best candidate (k=3) shows an abrupt Silhouette drop, confirming that the latent structure of the corpus is dichotomous and does not admit a finer robust segmentation.
 
 ### 9.4 Dimensionality Reduction and Visualization
 
@@ -504,8 +507,8 @@ Cluster profiling is performed through:
 - **Gender distribution per cluster** evaluated through Chi-square independence test.
 
 **Empirical interpretation of result (k=2):**
-- **Cluster 0 — Identified panelists (n=94, 14.4%):** Groups all nominally identified speakers (35.1% moderators, 44.7% panelists, 20.2% registered audience). 47.9% are women. Concentrates 100% of specialty and citation information.
-- **Cluster 1 — Anonymous audience (n=558, 85.6%):** Groups all unidentified speakers, predominantly audience interventions during Q&A. 37.5% are women.
+- **Cluster 0 — Identified panelists (n=102, 15.6%):** Groups all nominally identified speakers (37.3% moderators, 44.1% panelists, 18.6% registered audience). 46.1% are women. Concentrates 100% of specialty and citation information.
+- **Cluster 1 — Anonymous audience (n=550, 84.4%):** Groups all unidentified speakers, predominantly audience interventions during Q&A. 37.1% are women.
 
 The χ² test of gender × cluster (χ²=3.25, p=0.072) shows **absence of gender bias** in cluster assignment: gender composition is proportionally similar between identified panelists and anonymous audience.
 
@@ -677,7 +680,7 @@ This equates to a multiplicative factor of 1.119 (≈ +12%) on the observed d, a
 **Procedure:** To correct p-value inflation, **N=1,000 Monte Carlo simulations** are run. In each iteration:
 
 1. Genders of the **94 validated speakers** (Section 4.2) remain invariant (reference information).
-2. Genders of the **558 non-validated speakers** are randomly flipped with empirical error rates:
+2. Genders of the **550 non-validated speakers** are randomly flipped with empirical error rates:
    - P(woman → classified as man) = 1 − Se = 0.026
    - P(man → classified as woman) = 1 − Sp = 0.080
 3. p-values for each test are recalculated on the perturbed dataset.
@@ -716,7 +719,7 @@ The system implements a binary classification (male/female) based on acoustic ch
 - **Specific context:** data come from scientific debates in critical care medicine, limiting extrapolation to other professional or cultural contexts.
 - **Language:** analysis is restricted to sessions in English.
 - **Format:** analyzed debates have a structured format with forced gender parity in panel composition, which may differ from less regulated contexts.
-- **Nominal enrichment coverage:** only 14.4% of speakers were nominally identified; stratified analyses by role, specialty, citations, and region apply exclusively to this subset, while main analyses (intervention and complete user) cover the entire corpus.
+- **Nominal enrichment coverage:** only 15.6% of speakers were nominally identified; stratified analyses by role, specialty, citations, and region apply exclusively to this subset, while main analyses (intervention and complete user) cover the entire corpus.
 
 ### 13.3 Interpretive Limitations
 
@@ -771,6 +774,7 @@ The study operates on three clearly differentiated aggregation levels, all deriv
 | Level | N | Main use |
 |-------|---|---------------|
 | Intervention | 12,138 | Bivariate tests, mixed models, transitions, temporal analysis |
+| Turn | 4,381 | The same analyses repeated with consecutive interventions of the same speaker merged into one turn (`--unit turn`; `STATISTICAL_RESULTS_TURNS.md`) |
 | User | 652 | Clustering, multivariate predictive models, MILP, SHAP |
 | Session | 75 | Structural predictors of bias, moderation effect |
 

@@ -397,6 +397,8 @@ for xf in excel_files:
     # Merge por speaker
     meta = sub[["speaker"] + [c for c in ENRICH_COLS if c in sub.columns]].copy()
     meta = meta.rename(columns={"Specialty (ICU-Ane-Both)":"Specialty"})
+    # Idempotente: quitar las columnas de metadatos que ya añadió una ejecución anterior
+    raw = raw.drop(columns=[c for c in meta.columns if c != "speaker" and c in raw.columns])
     enriched = raw.merge(meta, on="speaker", how="left")
 
     # Guardar sobreescribiendo
